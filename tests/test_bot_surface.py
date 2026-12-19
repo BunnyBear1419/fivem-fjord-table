@@ -783,3 +783,17 @@ def test_poppy_growing_calculator_recognizes_plural_poppies_question():
     assert result["items"]["Bone Meal"] == 1
     assert result["items"]["Trowel"] == 1
     assert result["total"] == 285
+
+
+
+def test_static_directory_reference_sections_are_cached_and_copied_safely():
+    source = Path("bot.py").read_text(encoding="utf-8")
+    assert "@lru_cache(maxsize=1)\ndef _location_reference_sections()" in source
+    assert "@lru_cache(maxsize=1)\ndef _usable_item_recipe_tables()" in source
+    assert "copy.deepcopy(_usable_item_recipe_tables())" in source
+
+
+def test_street_price_reference_is_cached_until_the_file_changes():
+    source = Path("bot.py").read_text(encoding="utf-8")
+    assert "@lru_cache(maxsize=4)\ndef _load_street_price_data_cached(" in source
+    assert "stat.st_mtime_ns, stat.st_size" in source
