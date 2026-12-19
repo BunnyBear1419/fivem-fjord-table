@@ -7,6 +7,7 @@ import re
 import threading
 import zipfile
 from difflib import SequenceMatcher
+from functools import lru_cache
 from datetime import datetime, timezone
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -74,7 +75,7 @@ except ModuleNotFoundError as exc:
                 ("In-game cooking interaction", "Once you reach the RV/Camper, use the server's in-game interaction prompts and crafting directory for the current minigame requirements. This bot guide is for navigation and does not provide chemical-processing steps or temperature settings."),
                 ("Safety reminder", "Some pickup spots may have hostile NPCs. Watch your surroundings and follow the server's roleplay rules."),
             ],
-            "footer": "FJORD CARTEL • FIVE M ROLEPLAY LOCATION REFERENCE",
+            "footer": "Slide City RP • FIVE M ROLEPLAY LOCATION REFERENCE",
         }
 from enhancements import (
     calculate_recipe_ingredients, recipe_shopping_embed, table_comparison_embed,
@@ -84,7 +85,7 @@ from enhancements import (
     analytics_embed, chat_recipe_search, related_table_search, parse_inventory, expanded_production_requirements, calculate_shop_price_query, calculate_shop_basket, calculate_raw_cocaine_requirements, calculate_poppy_growing_requirements, calculate_weed_growing_requirements, calculate_inventory_limited_batches, inventory_quantity, parse_usable_item_sections, attach_location_recipe_warnings, validate_city_reference_data,
 )
 
-PROJECT_NAME = "Fjord Cartel Information"
+PROJECT_NAME = "Slide City RP"
 BASE_DIR = Path(__file__).resolve().parent
 STATS_FILE = BASE_DIR / "stats.json"
 REPORTS_FILE = BASE_DIR / "reports.json"
@@ -100,6 +101,18 @@ GUILD_PROFILES_FILE = BASE_DIR / "guild-profiles.json"
 PROFILES_DIR = BASE_DIR / "profiles"
 LOG_FILE = BASE_DIR / "bot.log"
 COLOR = discord.Color.from_rgb(24, 112, 66)
+
+
+def cached_embed(factory):
+    """Cache static embed data, but return a fresh Embed so callers cannot mutate the cache."""
+    @lru_cache(maxsize=1)
+    def cached_payload():
+        return factory().to_dict()
+
+    def build_embed():
+        return discord.Embed.from_dict(cached_payload())
+
+    return build_embed
 
 logging.basicConfig(
     level=logging.INFO,
@@ -191,7 +204,7 @@ def recent_activity_embed(guild_id, user_id: int):
         embed.add_field(name=f"{item.get('action', 'Activity')} · {timestamp}", value=value[:300], inline=False)
     if not entries:
         embed.description += "\n\nNo activity has been recorded yet."
-    embed.set_footer(text="FJORD CARTEL • PRIVATE MEMBER ACTIVITY")
+    embed.set_footer(text="Slide City RP • PRIVATE MEMBER ACTIVITY")
     return embed
 
 
@@ -270,7 +283,7 @@ def member_items_embed(guild_id, user_id: int, favorites: bool = False):
                             value=str(item.get("details") or item.get("viewed_at", ""))[:300], inline=False)
     if not entries:
         embed.description = (embed.description or "") + "\n\nNothing saved here yet."
-    embed.set_footer(text="FJORD CARTEL • PRIVATE MEMBER DATA")
+    embed.set_footer(text="Slide City RP • PRIVATE MEMBER DATA")
     return embed
 
 
@@ -396,10 +409,11 @@ def run_web_server():
 threading.Thread(target=run_web_server, daemon=True).start()
 
 
+@cached_embed
 def help_embed():
     embed = discord.Embed(
-        title="⚔️ Fjord Cartel Information",
-        description="**FJORD CARTEL • MEMBER INFORMATION SYSTEM**\n\nWelcome to the private cartel directory. Choose a section below to browse recipes, match ingredients, and plan what the crew needs.",
+        title="⚔️ Slide City RP Information",
+        description="**Slide City RP • MEMBER INFORMATION SYSTEM**\n\nWelcome to the Slide City RP member directory. Choose a section to browse recipes, prices, locations, and useful tools.",
         color=COLOR,
     )
     embed.add_field(name="Browse recipes", value="Choose a crafting table, then a recipe to view ingredients and tools.", inline=False)
@@ -417,7 +431,7 @@ def help_embed():
     embed.add_field(name="Recipe comparison", value="Compare two recipes and their shared/exclusive ingredients.", inline=False)
     embed.add_field(name="Report an issue", value="Privately report a missing or incorrect entry with table and recipe details.", inline=False)
     embed.add_field(name="Admin tools", value="Manage tables and recipes, imports, exports, backups, reports, aliases, and server profiles. Available to all server members.", inline=False)
-    embed.set_footer(text="FJORD CARTEL • PRIVATE MEMBER MENU")
+    embed.set_footer(text="Slide City RP • PRIVATE MEMBER MENU")
     return embed
 
 
@@ -1738,7 +1752,7 @@ class MainMenuView(SafeView):
         elif action == "report":
             await interaction.response.send_modal(ReportModal())
         elif action == "admin":
-            embed = discord.Embed(title="⚙️ Fjord Cartel • Management Tools", description="Choose an action below. Changes automatically create a backup before saving.", color=COLOR)
+            embed = discord.Embed(title="⚙️ Slide City RP • Management Tools", description="Choose an action below. Changes automatically create a backup before saving.", color=COLOR)
             await interaction.response.edit_message(embed=embed, view=AdminMenuView(self.owner_id))
 
 
@@ -2119,7 +2133,7 @@ async def on_message(message: discord.Message):
                 value=f"Each pick produces approximately 800, so you'll have about {result['estimated_output'] - result['target']:,} extra.",
                 inline=False,
             )
-        embed.set_footer(text="FJORD CARTEL • Raw Cocaine production estimate")
+        embed.set_footer(text="Slide City RP • Raw Cocaine production estimate")
         await message.reply(embed=embed, mention_author=False)
         return
 
@@ -2139,7 +2153,7 @@ async def on_message(message: discord.Message):
         if has_quantity:
             embed.add_field(name="Quantity", value=f"{price_result['quantity']:,}", inline=True)
             embed.add_field(name="Total cost", value=f"**${price_result['total']:,}**", inline=True)
-        embed.set_footer(text="FJORD CARTEL • Shop & location directory")
+        embed.set_footer(text="Slide City RP • Shop & location directory")
         await message.reply(embed=embed, mention_author=False)
         return
 
@@ -2166,7 +2180,7 @@ async def on_message(message: discord.Message):
             embed = discord.Embed(title=f"📍 Saved location: Postal {postal}", color=COLOR)
             for field in found[:8]:
                 embed.add_field(name=field.name[:256], value=field.value[:1024], inline=False)
-            embed.set_footer(text="FJORD CARTEL • Saved location directory")
+            embed.set_footer(text="Slide City RP • Saved location directory")
             await message.reply(embed=embed, mention_author=False)
             return
         record_usage("no_result", query)
@@ -2200,7 +2214,7 @@ async def on_message(message: discord.Message):
     if any(term in lowered for term in ("where", "find", "sell", "location", "what is", "what does", "how do i use", "how to use", "how do i do", "how to do", "how do i start", "how to start", "how do i collect", "how to collect", "how do i get to", "tell me about", "what do i do")):
         info_matches = saved_information_matches(query)
         if info_matches:
-            embed = discord.Embed(title="📚 Saved Fjord Cartel Information", color=COLOR)
+            embed = discord.Embed(title="📚 Saved Slide City RP Information", color=COLOR)
             for item in info_matches[:6]:
                 embed.add_field(name=f"{item['source']} · {item['title']}"[:256], value=item["value"][:1024] or "No details recorded.", inline=False)
             embed.set_footer(text="Answers are taken from the saved Shops, Locations, Usable Items and Commands pages.")
@@ -2330,7 +2344,7 @@ async def on_message(message: discord.Message):
                 value="\n".join(recipe_lines)[:1024] or "No matching recipes recorded.",
                 inline=False,
             )
-        embed.set_footer(text="FJORD CARTEL • Related matches are based on saved recipe names and ingredients")
+        embed.set_footer(text="Slide City RP • Related matches are based on saved recipe names and ingredients")
         await message.reply(embed=embed, mention_author=False)
         return
 
@@ -2500,11 +2514,11 @@ def street_prices_embed(page: int = 0, query: str | None = None):
 
 def dashboard_embed():
     embed = discord.Embed(
-        title="⚔️ Fjord Cartel Information",
-        description="**PRIVATE MEMBER DASHBOARD**\n\nWelcome to the Fjord Cartel directory. Select a section from the menu below.",
+        title="⚔️ Slide City RP Information",
+        description="**MEMBER DASHBOARD**\n\nBrowse crafting, shops, locations, usable items, and member tools from one place.",
         color=COLOR,
     )
-    embed.set_footer(text="FJORD CARTEL • BLOOD IN THE WATER, STEEL IN THE VEINS")
+    embed.set_footer(text="Slide City RP • BLOOD IN THE WATER, STEEL IN THE VEINS")
     return embed
 
 
@@ -2515,10 +2529,11 @@ async def return_to_dashboard(interaction: discord.Interaction, owner_id: int):
     )
 
 
+@cached_embed
 def shops_embed():
     embed = discord.Embed(
-        title="🛒 Fjord Cartel • Shops (Listed)",
-        description="Shop directory • Item prices.",
+        title="🛒 Slide City RP • Shops (Listed)",
+        description="Browse listed shops and their recorded item prices.",
         color=COLOR,
     )
     embed.add_field(
@@ -2701,14 +2716,15 @@ def shops_embed():
         ),
         inline=False,
     )
-    embed.set_footer(text="FJORD CARTEL • SHOP DIRECTORY")
+    embed.set_footer(text="Slide City RP • SHOP DIRECTORY")
     return embed
 
 
+@cached_embed
 def locations_embed():
     embed = discord.Embed(
-        title="📍 Fjord Cartel • Locations/Shops (Hidden)",
-        description="Saved location references for cartel members. Farm Supplier: Postals 2002–2003 • Hangar/Barn: Postals 2029–2030.",
+        title="📍 Slide City RP • Locations/Shops (Hidden)",
+        description="Saved postal references, hidden suppliers, and location notes. Farm Supplier: Postals 2002–2003 • Hangar/Barn: Postals 2029–2030.",
         color=COLOR,
     )
     embed.add_field(
@@ -3052,13 +3068,14 @@ def locations_embed():
         ),
         inline=False,
     )
-    embed.set_footer(text="FJORD CARTEL • HIDDEN LOCATIONS • SEE POSTAL REFERENCES ABOVE")
+    embed.set_footer(text="Slide City RP • HIDDEN LOCATIONS • SEE POSTAL REFERENCES ABOVE")
     return embed
 
 
+@cached_embed
 def usable_embed():
     embed = discord.Embed(
-        title="🎒 Fjord Cartel • Usable Items",
+        title="🎒 Slide City RP • Usable Items",
         description="Items that can be used from a player's FiveM inventory, with the required materials.",
         color=COLOR,
     )
@@ -3147,7 +3164,7 @@ def usable_embed():
         ),
         inline=False,
     )
-    embed.set_footer(text="FJORD CARTEL • USABLE ITEM DIRECTORY")
+    embed.set_footer(text="Slide City RP • USABLE ITEM DIRECTORY")
     return embed
 
 
@@ -3220,10 +3237,11 @@ def saved_information_matches(query: str):
     return matches
 
 
+@cached_embed
 def commands_embed():
     embed = discord.Embed(
-        title="⌨️ Fjord Cartel • Commands & Quick Help",
-        description="Quick examples for chat lookups. Use the dashboard menu for the full crafting tools.",
+        title="⌨️ Slide City RP • Commands & Quick Help",
+        description="Quick command examples. Open /dashboard for the full directory and tools.",
         color=COLOR,
     )
     embed.add_field(
@@ -3237,7 +3255,7 @@ def commands_embed():
             "`!how do I do [activity]` — search saved activity and location notes.\n"
             "`!what tables are related to [topic]` — find matching crafting tables.\n"
             "`!what can I craft: Item x10, Item x5` — check what your stock can make.\n"
-            "`/item [item name]` — connect shop prices, crafting outputs, ingredient uses, and required tools.\n"
+            ""
             "`/search [term]` — search recipes, tables, ingredients, and tools."
         ),
         inline=False,
@@ -3266,7 +3284,7 @@ def commands_embed():
         value="Use the item's name or a few key words. Small spelling mistakes are supported. If a result looks wrong or is missing, report it through the Crafting menu.",
         inline=False,
     )
-    embed.set_footer(text="FJORD CARTEL • QUICK REFERENCE")
+    embed.set_footer(text="Slide City RP • QUICK REFERENCE")
     return embed
 
 
@@ -3307,7 +3325,7 @@ class InformationPagerView(SafeView):
         stop = start + self.page_size
         for name, value, inline in self.fields[start:stop]:
             embed.add_field(name=name, value=value, inline=inline)
-        embed.set_footer(text=f"FJORD CARTEL • PAGE {self.page + 1}/{self.total_pages} • Showing entries {start + 1}-{min(stop, len(self.fields))} of {len(self.fields)}")
+        embed.set_footer(text=f"Slide City RP • PAGE {self.page + 1}/{self.total_pages} • Showing entries {start + 1}-{min(stop, len(self.fields))} of {len(self.fields)}")
         return embed
 
     async def refresh(self, interaction: discord.Interaction):
@@ -3475,22 +3493,22 @@ class DashboardMenuView(SafeView):
         super().__init__(timeout=300)
         self.owner_id = owner_id
         select = discord.ui.Select(
-            placeholder="Choose a Fjord Cartel section...",
+            placeholder="Open a section...",
             min_values=1,
             max_values=1,
             options=[
-                discord.SelectOption(label="Crafting", value="crafting", description="Recipes, tables, ingredients, and planning tools", emoji="📚"),
-                discord.SelectOption(label="Commands & Help", value="commands", description="Chat commands and examples", emoji="⌨️"),
-                discord.SelectOption(label="Shops & Prices", value="shops", description="Browse shop items and prices", emoji="🛒"),
-                discord.SelectOption(label="Street Prices & Profit", value="street_prices", description="Browse Hot Streets price ranges and level estimates", emoji="💵"),
-                discord.SelectOption(label="Search street prices", value="street_price_search", description="Find a product in the Hot Streets price sheet", emoji="🔎"),
-                discord.SelectOption(label="Locations", value="locations", description="Browse postal locations a few at a time", emoji="📍"),
-                discord.SelectOption(label="Usable Items", value="usable", description="Inventory items and their requirements", emoji="🎒"),
-                discord.SelectOption(label="Find a location / postal", value="location_search", description="Search saved postal and hidden-location notes", emoji="📍"),
-                discord.SelectOption(label="Estimate a shopping basket", value="shop_basket", description="Total known prices and group items by shop", emoji="💰"),
-                discord.SelectOption(label="Compare shop prices", value="price_compare", description="Find known listings and the lowest recorded price", emoji="⚖️"),
-                discord.SelectOption(label="My favorites", value="favorites", description="Open your privately saved recipes, shops, and locations", emoji="⭐"),
-                discord.SelectOption(label="Recently viewed", value="recent_items", description="Return to recently viewed recipes and locations", emoji="🕘"),
+                discord.SelectOption(label="Crafting", value="crafting", description="Recipes, ingredients, and planning", emoji="📚"),
+                discord.SelectOption(label="Commands & Help", value="commands", description="Commands and examples", emoji="⌨️"),
+                discord.SelectOption(label="Shops & Prices", value="shops", description="Listed shops and prices", emoji="🛒"),
+                discord.SelectOption(label="Street Prices & Profit", value="street_prices", description="Street prices and profit estimates", emoji="💵"),
+                discord.SelectOption(label="Search street prices", value="street_price_search", description="Search street prices", emoji="🔎"),
+                discord.SelectOption(label="Locations", value="locations", description="Postal and hidden locations", emoji="📍"),
+                discord.SelectOption(label="Usable Items", value="usable", description="Usable items and details", emoji="🎒"),
+                discord.SelectOption(label="Find a location / postal", value="location_search", description="Search by postal or keyword", emoji="📍"),
+                discord.SelectOption(label="Estimate a shopping basket", value="shop_basket", description="Calculate a shopping list", emoji="💰"),
+                discord.SelectOption(label="Compare shop prices", value="price_compare", description="Compare saved shop listings", emoji="⚖️"),
+                discord.SelectOption(label="My favorites", value="favorites", description="Your saved directory entries", emoji="⭐"),
+                discord.SelectOption(label="Recently viewed", value="recent_items", description="Your recently viewed entries", emoji="🕘"),
             ],
         )
         select.callback = self.choose_section
@@ -3684,7 +3702,7 @@ async def locations_command(interaction: discord.Interaction):
 async def moonshine_command(interaction: discord.Interaction):
     record_player_activity(interaction.guild_id, interaction.user.id, "Opened directory", "Moonshine selling information")
     embed = discord.Embed(
-        title="🥃 Fjord Cartel • Moonshine",
+        title="🥃 Slide City RP • Moonshine",
         description=(
             "**Sell Moonshine to the Old Man.**\n\n"
             "• The Old Man's location rotates.\n"
@@ -3693,11 +3711,11 @@ async def moonshine_command(interaction: discord.Interaction):
         ),
         color=COLOR,
     )
-    embed.set_footer(text="FJORD CARTEL • MOONSHINE INFORMATION")
+    embed.set_footer(text="Slide City RP • MOONSHINE INFORMATION")
     await interaction.response.send_message(embed=embed, ephemeral=True)
 
 
-@bot.tree.command(name="dashboard", description="Open the Fjord Cartel Information dashboard.")
+@bot.tree.command(name="dashboard", description="Open the Slide City RP Information dashboard.")
 async def dashboard_command(interaction: discord.Interaction):
     record_player_activity(interaction.guild_id, interaction.user.id, "Opened dashboard")
     await interaction.response.send_message(
