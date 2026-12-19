@@ -1,3 +1,4 @@
+import copy
 import hashlib
 import io
 import json
@@ -2464,14 +2465,24 @@ async def on_message(message: discord.Message):
 STREET_PRICES_FILE = BASE_DIR / "street-prices.json"
 
 
-def load_street_price_data():
+@lru_cache(maxsize=4)
+def _load_street_price_data_cached(modified_ns: int, file_size: int):
+    """Cache parsed street-price records by file version, not by request."""
     try:
         payload = json.loads(STREET_PRICES_FILE.read_text(encoding="utf-8"))
         records = payload.get("records", [])
-        return [item for item in records if isinstance(item, dict) and item.get("item")]
+        return tuple(dict(item) for item in records if isinstance(item, dict) and item.get("item"))
     except (OSError, json.JSONDecodeError, AttributeError):
         logger.exception("Could not load street price reference data")
+        return ()
+
+
+def load_street_price_data():
+    try:
+        stat = STREET_PRICES_FILE.stat()
+    except OSError:
         return []
+    return [dict(item) for item in _load_street_price_data_cached(stat.st_mtime_ns, stat.st_size)]
 
 
 def street_prices_embed(page: int = 0, query: str | None = None):
@@ -3168,15 +3179,24 @@ def usable_embed():
     return embed
 
 
+@lru_cache(maxsize=1)
+def _location_reference_sections():
+    """Parse the static location reference once; callers receive immutable tuples."""
+    return tuple((field.name, field.value) for field in locations_embed().fields)
+
+
+@lru_cache(maxsize=1)
+def _usable_item_recipe_tables():
+    """Parse static usable-item entries once instead of rebuilding them for every lookup."""
+    sections = tuple((field.name, field.value) for field in usable_embed().fields)
+    return tuple(parse_usable_item_sections(list(sections)))
+
+
 def include_usable_item_recipes(data: dict):
-    """Combine saved crafting tables and usable-item recipes without mutating source data."""
-    combined = attach_location_recipe_warnings(
-        data,
-        [(field.name, field.value) for field in locations_embed().fields],
-    )
+    """Combine saved crafting tables and cached usable-item data without mutating source data."""
+    combined = attach_location_recipe_warnings(data, list(_location_reference_sections()))
     tables = list(combined.get("tables", []))
-    sections = [(field.name, field.value) for field in usable_embed().fields]
-    usable_tables = parse_usable_item_sections(sections)
+    usable_tables = copy.deepcopy(_usable_item_recipe_tables())
     for table in usable_tables:
         for recipe in table.get("recipes", []):
             recipe["notes"] = []
