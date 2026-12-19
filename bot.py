@@ -1,3 +1,4 @@
+import asyncio
 import copy
 import hashlib
 import io
@@ -554,11 +555,15 @@ def create_runtime_backup():
 @tasks.loop(hours=24)
 async def automatic_backup():
     try:
-        path = create_backup()
-        runtime_path = create_runtime_backup()
-        backups = sorted(path.parent.glob("crafting-backup-*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
+        path, runtime_path = await asyncio.gather(
+            asyncio.to_thread(create_backup),
+            asyncio.to_thread(create_runtime_backup),
+        )
+        backups = await asyncio.to_thread(
+            lambda: sorted(path.parent.glob("crafting-backup-*.json"), key=lambda item: item.stat().st_mtime, reverse=True)
+        )
         for old in backups[25:]:
-            old.unlink(missing_ok=True)
+            await asyncio.to_thread(old.unlink, missing_ok=True)
         logger.info("Automatic recipe backup created: %s", path.name)
         logger.info("Automatic shared runtime backup created: %s", runtime_path.name)
     except Exception:
@@ -992,11 +997,13 @@ class AdminMenuView(SafeView):
         elif action == "analytics":
             await interaction.response.send_message(embed=analytics_embed(get_guild_recipe_data(interaction.guild_id), read_json(STATS_FILE, {})), ephemeral=True)
         elif action == "backup":
-            path = create_backup()
-            await interaction.response.send_message(f"Backup created: **{path.name}**", ephemeral=True)
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            path = await asyncio.to_thread(create_backup)
+            await interaction.followup.send(f"Backup created: **{path.name}**", ephemeral=True)
         elif action == "backup_runtime":
-            path = create_runtime_backup()
-            await interaction.response.send_message(
+            await interaction.response.defer(ephemeral=True, thinking=True)
+            path = await asyncio.to_thread(create_runtime_backup)
+            await interaction.followup.send(
                 f"Shared server-data backup created: **{path.name}**. Member-private inventories and activity are intentionally excluded.",
                 ephemeral=True,
             )
