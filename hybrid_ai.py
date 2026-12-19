@@ -85,7 +85,7 @@ async def answer_question(guild_id, user_id, question, knowledge_context=""):
     session["updated_at"] = now
 
     system = (
-        "You are the Fjord Cartel FiveM roleplay server's in-city information assistant. "
+        "You are the Slide City RP FiveM roleplay server's in-city information assistant. "
         "Answer naturally and helpfully, like a knowledgeable teammate. Resolve follow-up "
         "phrases such as 'that', 'there', and 'the other one' from this member's recent "
         "conversation. Use ONLY the saved city facts supplied below for prices, postals, "
