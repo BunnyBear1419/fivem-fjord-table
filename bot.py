@@ -530,26 +530,27 @@ def refresh_recipe_data():
 
 
 def create_runtime_backup():
-    """Archive shared server configuration and admin records, excluding member-private data."""
-    BACKUP_DIR.mkdir(parents=True, exist_ok=True)
-    stamp = discord.utils.utcnow().strftime("%Y%m%d-%H%M%S")
-    destination = BACKUP_DIR / f"runtime-backup-{stamp}.zip"
-    included = [
-        OVERRIDE_FILE, STATS_FILE, REPORTS_FILE, HISTORY_FILE, ALIASES_FILE,
-        AUDIT_FILE, GUILD_PROFILES_FILE,
-    ]
-    with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
-        for path in included:
-            if path.is_file():
-                archive.write(path, arcname=path.name)
-        if PROFILES_DIR.is_dir():
-            for path in PROFILES_DIR.rglob("*.json"):
+    """Archive a consistent shared-data snapshot, excluding member-private data."""
+    with file_lock():
+        BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+        stamp = discord.utils.utcnow().strftime("%Y%m%d-%H%M%S-%f")
+        destination = BACKUP_DIR / f"runtime-backup-{stamp}.zip"
+        included = [
+            OVERRIDE_FILE, STATS_FILE, REPORTS_FILE, HISTORY_FILE, ALIASES_FILE,
+            AUDIT_FILE, GUILD_PROFILES_FILE,
+        ]
+        with zipfile.ZipFile(destination, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+            for path in included:
                 if path.is_file():
-                    archive.write(path, arcname=str(path.relative_to(BASE_DIR)))
-    backups = sorted(BACKUP_DIR.glob("runtime-backup-*.zip"), key=lambda item: item.stat().st_mtime, reverse=True)
-    for old in backups[10:]:
-        old.unlink(missing_ok=True)
-    return destination
+                    archive.write(path, arcname=path.name)
+            if PROFILES_DIR.is_dir():
+                for path in PROFILES_DIR.rglob("*.json"):
+                    if path.is_file():
+                        archive.write(path, arcname=str(path.relative_to(BASE_DIR)))
+        backups = sorted(BACKUP_DIR.glob("runtime-backup-*.zip"), key=lambda item: item.stat().st_mtime, reverse=True)
+        for old in backups[10:]:
+            old.unlink(missing_ok=True)
+        return destination
 
 
 @tasks.loop(hours=24)
