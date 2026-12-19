@@ -797,3 +797,20 @@ def test_street_price_reference_is_cached_until_the_file_changes():
     source = Path("bot.py").read_text(encoding="utf-8")
     assert "@lru_cache(maxsize=4)\ndef _load_street_price_data_cached(" in source
     assert "stat.st_mtime_ns, stat.st_size" in source
+
+
+
+def test_backup_archives_run_off_the_discord_event_loop():
+    source = Path("bot.py").read_text(encoding="utf-8")
+    assert "await asyncio.to_thread(create_backup)" in source
+    assert "await asyncio.to_thread(create_runtime_backup)" in source
+    assert "path, runtime_path = await asyncio.gather(" in source
+    assert "await interaction.response.defer(ephemeral=True, thinking=True)" in source
+
+
+def test_runtime_backup_uses_storage_lock_for_a_consistent_snapshot():
+    source = Path("bot.py").read_text(encoding="utf-8")
+    start = source.index("def create_runtime_backup():")
+    end = source.index("\n\n@tasks.loop", start)
+    assert "with file_lock():" in source[start:end]
+    assert "%Y%m%d-%H%M%S-%f" in source[start:end]
